@@ -1,0 +1,2304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Challenge Creator & Database Seeder</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #090d16;
+            --bg-surface: #111827;
+            --bg-input: #1f2937;
+            --border: #374151;
+            --text-primary: #f9fafb;
+            --text-secondary: #9ca3af;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --success: #10b981;
+            --persona-accent: #8b5cf6;
+            --persona-accent-hover: #7c3aed;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+        body { background: var(--bg-base); color: var(--text-primary); padding: 30px; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+        h1 { font-size: 1.5rem; font-weight: 700; }
+        
+        .tab-nav { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+        .tab-btn { background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-secondary); font-size: 0.9rem; font-weight: 600; padding: 14px 24px; cursor: pointer; transition: all 0.2s; letter-spacing: 0.02em; }
+        .tab-btn:hover { color: var(--text-primary); }
+        .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+        .tab-btn.active.persona-tab { color: var(--persona-accent); border-bottom-color: var(--persona-accent); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .layout { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 30px; align-items: start; }
+        
+        .form-container { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 20px; max-height: 82vh; overflow-y: auto; }
+        .preview-container { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; position: sticky; top: 30px; max-width: 520px; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 16px; }
+        .section-title { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); margin-bottom: 12px; font-weight: 700; border-bottom: 1px solid rgba(59, 130, 246, 0.2); padding-bottom: 4px;}
+        .section-title.purple { color: var(--persona-accent); border-bottom-color: rgba(139, 92, 246, 0.2); }
+
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+        
+        label { font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); }
+        input, select, textarea { background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; padding: 10px; color: white; font-size: 0.9rem; outline: none; width: 100%; }
+        input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+        input.purple:focus, textarea.purple:focus { border-color: var(--persona-accent); }
+
+        .slider-group { display: flex; align-items: center; gap: 12px; background: rgba(0,0,0,0.15); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border); }
+        .slider-group input { flex: 1; padding: 0; }
+        .slider-val { min-width: 32px; text-align: right; font-size: 0.85rem; font-family: monospace; color: var(--success); }
+
+        pre { background: #000; padding: 16px; border-radius: 8px; border: 1px solid var(--border); overflow-x: auto; font-family: monospace; font-size: 0.85rem; color: #34d399; max-height: 600px; overflow-y: auto; word-break: break-all; }
+        button { font-weight: 600; padding: 12px 20px; border-radius: 6px; border: none; cursor: pointer; transition: all 0.2s; }
+        .btn-primary { background: var(--accent); color: white; width: 100%; }
+        .btn-primary:hover { background: var(--accent-hover); }
+        .btn-primary.purple { background: var(--persona-accent); }
+        .btn-primary.purple:hover { background: var(--persona-accent-hover); }
+        .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--text-primary); font-size: 0.85rem; padding: 8px 14px; }
+        .btn-secondary:hover { background: var(--bg-input); }
+
+        .toast { padding: 12px; border-radius: 6px; font-size: 0.85rem; text-align: center; display: none; }
+
+        /* Trait Tags */
+        .traits-input-wrap { display: flex; flex-direction: column; gap: 8px; }
+        .traits-tags { display: flex; flex-wrap: wrap; gap: 6px; min-height: 32px; }
+        .trait-tag { display: inline-flex; align-items: center; gap: 5px; background: rgba(139, 92, 246, 0.15); border: 1px solid rgba(139, 92, 246, 0.35); border-radius: 20px; padding: 3px 10px 3px 12px; font-size: 0.8rem; color: #c4b5fd; }
+        .trait-tag button { background: none; border: none; color: #a78bfa; cursor: pointer; padding: 0; font-size: 0.85rem; line-height: 1; font-weight: 700; margin: 0; width: auto; }
+        .trait-tag button:hover { color: #ef4444; }
+        .traits-add-row { display: flex; gap: 8px; }
+        .traits-add-row input { flex: 1; }
+        .traits-add-row button { padding: 8px 14px; background: rgba(139, 92, 246, 0.2); border: 1px solid rgba(139, 92, 246, 0.4); color: #c4b5fd; border-radius: 6px; font-size: 0.85rem; width: auto; }
+        .traits-add-row button:hover { background: rgba(139, 92, 246, 0.35); }
+
+        /* Image preview */
+        .img-preview-wrap { display: flex; align-items: center; gap: 14px; }
+        .img-preview { width: 72px; height: 72px; border-radius: 50%; background: var(--bg-input); border: 2px solid var(--border); object-fit: cover; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
+        .img-preview img { width: 100%; height: 100%; object-fit: cover; }
+        .img-preview .placeholder { font-size: 1.8rem; }
+        .img-preview-wrap .form-group { flex: 1; }
+
+        /* Persona card in preview */
+        .persona-card-preview { background: rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.2); border-radius: 8px; padding: 14px; margin-top: 6px; }
+        .persona-card-preview .pname { font-weight: 700; font-size: 1rem; color: #c4b5fd; }
+        .persona-card-preview .pdesc { font-size: 0.82rem; color: var(--text-secondary); margin-top: 4px; }
+        .persona-card-preview .ptrait-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+        .persona-card-preview .ptrait { background: rgba(139,92,246,0.15); border: 1px solid rgba(139,92,246,0.25); border-radius: 12px; padding: 2px 8px; font-size: 0.75rem; color: #a78bfa; }
+
+        /* Persona Picker (Assignment) */
+        .persona-picker-wrap { display: flex; flex-direction: column; gap: 0; }
+        .picker-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+        .optional-label { font-size: 0.75rem; color: var(--text-secondary); background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 4px; padding: 2px 7px; }
+        .selected-persona-badge { display: flex; align-items: center; gap: 8px; background: rgba(139,92,246,0.15); border: 1px solid rgba(139,92,246,0.3); border-radius: 20px; padding: 4px 12px; font-size: 0.8rem; color: #c4b5fd; }
+        .selected-persona-badge button { background: none; border: none; color: #a78bfa; cursor: pointer; font-size: 0.9rem; padding: 0; margin: 0; line-height: 1; }
+        .selected-persona-badge button:hover { color: #ef4444; }
+        .persona-search { background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; color: white; font-size: 0.85rem; outline: none; width: 100%; margin-bottom: 12px; }
+        .persona-search:focus { border-color: var(--persona-accent); }
+        .persona-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; max-height: 230px; overflow-y: auto; padding-right: 2px; }
+        .persona-picker-grid::-webkit-scrollbar { width: 4px; }
+        .persona-picker-grid::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+        .pp-card { background: var(--bg-input); border: 1.5px solid var(--border); border-radius: 10px; padding: 10px 8px; cursor: pointer; transition: all 0.15s; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; user-select: none; }
+        .pp-card:hover { border-color: rgba(139,92,246,0.5); background: rgba(139,92,246,0.07); }
+        .pp-card.pp-selected { border-color: var(--persona-accent); background: rgba(139,92,246,0.15); }
+        .pp-avatar { width: 46px; height: 46px; border-radius: 50%; background: #1f2937; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 1rem; overflow: hidden; flex-shrink: 0; }
+        .pp-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+        .pp-selected .pp-avatar { border-color: var(--persona-accent); }
+        .pp-name { font-size: 0.78rem; font-weight: 600; color: var(--text-primary); line-height: 1.2; }
+        .pp-trait { font-size: 0.68rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100px; }
+        .pp-check { width: 16px; height: 16px; border-radius: 50%; background: var(--persona-accent); display: flex; align-items: center; justify-content: center; font-size: 0.65rem; color: white; }
+        .pp-state-msg { color: var(--text-secondary); font-size: 0.82rem; padding: 16px; text-align: center; }
+        .pp-spinner { width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: ppSpin 0.7s linear infinite; display: inline-block; vertical-align: middle; margin-right: 6px; }
+        @keyframes ppSpin { to { transform: rotate(360deg); } }
+
+        /* Suggested Personas Grid Picker */
+        .sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; max-height: 220px; overflow-y: auto; padding-right: 2px; margin-bottom: 12px; }
+        .sp-grid::-webkit-scrollbar { width: 4px; }
+        .sp-grid::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+        .sp-card { background: var(--bg-input); border: 1.5px solid var(--border); border-radius: 10px; padding: 10px 8px; cursor: pointer; transition: all 0.15s; display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; user-select: none; }
+        .sp-card:hover { border-color: rgba(59,130,246,0.5); background: rgba(59,130,246,0.07); }
+        .sp-card.sp-selected { border-color: var(--accent); background: rgba(59,130,246,0.15); }
+        .sp-card.sp-maxed { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+        .sp-avatar { width: 42px; height: 42px; border-radius: 50%; background: #1f2937; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 0.82rem; overflow: hidden; flex-shrink: 0; font-weight: 600; color: var(--text-secondary); }
+        .sp-card.sp-selected .sp-avatar { border-color: var(--accent); }
+        .sp-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+        .sp-check { width: 15px; height: 15px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 0.6rem; color: white; }
+        .sp-tag { display: inline-flex; align-items: center; gap: 5px; background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.3); border-radius: 20px; padding: 3px 8px 3px 6px; font-size: 0.8rem; color: #93c5fd; }
+        .sp-tag img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
+        .sp-tag-initials { width: 20px; height: 20px; border-radius: 50%; background: rgba(59,130,246,0.2); display: inline-flex; align-items: center; justify-content: center; font-size: 0.62rem; color: #60a5fa; font-weight: 700; flex-shrink: 0; }
+        .sp-tag-remove { background: none; border: none; color: #60a5fa; cursor: pointer; padding: 0; margin: 0; width: auto; font-size: 0.9rem; line-height: 1; font-weight: 700; }
+        .sp-tag-remove:hover { color: #ef4444; }
+
+        /* ── JSON Import Panel ── */
+        .import-panel { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+        .import-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 11px 16px; cursor: pointer; user-select: none;
+            background: rgba(255,255,255,0.03);
+            transition: background 0.15s;
+        }
+        .import-header:hover { background: rgba(255,255,255,0.06); }
+        .import-header-left { display: flex; align-items: center; gap: 10px; }
+        .import-header-label { font-size: 0.82rem; font-weight: 700; color: var(--text-primary); letter-spacing: 0.02em; }
+        .import-badge { font-size: 0.68rem; background: rgba(251,191,36,0.15); border: 1px solid rgba(251,191,36,0.3); color: #fbbf24; border-radius: 4px; padding: 2px 7px; font-weight: 600; }
+        .import-chevron { font-size: 0.75rem; color: var(--text-secondary); transition: transform 0.2s; }
+        .import-chevron.open { transform: rotate(180deg); }
+        .import-body { display: none; padding: 14px 16px 16px; border-top: 1px solid var(--border); background: rgba(0,0,0,0.15); }
+        .import-body.open { display: block; }
+        .import-body textarea {
+            width: 100%; height: 180px; font-family: monospace; font-size: 0.8rem;
+            background: #000; border: 1px solid var(--border); border-radius: 6px;
+            color: #34d399; padding: 12px; resize: vertical; outline: none;
+            margin-bottom: 10px;
+        }
+        .import-body textarea:focus { border-color: #fbbf24; }
+        .import-body textarea::placeholder { color: #374151; }
+        .import-actions { display: flex; gap: 8px; }
+        .btn-import { flex: 1; background: rgba(251,191,36,0.15); border: 1px solid rgba(251,191,36,0.35); color: #fbbf24; border-radius: 6px; padding: 9px 14px; font-size: 0.85rem; font-weight: 700; cursor: pointer; transition: all 0.15s; }
+        .btn-import:hover { background: rgba(251,191,36,0.25); }
+        .btn-import-clear { background: transparent; border: 1px solid var(--border); color: var(--text-secondary); border-radius: 6px; padding: 9px 14px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+        .btn-import-clear:hover { background: var(--bg-input); color: var(--text-primary); }
+        .import-feedback { margin-top: 10px; padding: 9px 12px; border-radius: 6px; font-size: 0.8rem; display: none; }
+        .import-feedback.success { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); color: #34d399; display: block; }
+        .import-feedback.error { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: #ef4444; display: block; }
+
+        /* field flash on import */
+        @keyframes fieldFlash {
+            0%   { background: rgba(251,191,36,0.18); border-color: rgba(251,191,36,0.6); }
+            100% { background: var(--bg-input); border-color: var(--border); }
+        }
+        .field-flashed { animation: fieldFlash 0.6s ease-out; }
+
+        /* ── Notion / AI Style Accordions ── */
+        .accordion-sec {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin-bottom: 12px;
+            overflow: hidden;
+            transition: all 0.2s ease;
+        }
+        .accordion-sec:focus-within {
+            border-color: rgba(139, 92, 246, 0.5);
+            box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.15);
+        }
+        .accordion-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 18px;
+            cursor: pointer;
+            user-select: none;
+            background: rgba(255, 255, 255, 0.01);
+            transition: background 0.15s;
+        }
+        .accordion-header:hover {
+            background: rgba(255, 255, 255, 0.04);
+        }
+        .accordion-header-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+        .accordion-icon {
+            font-size: 1.25rem;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: rgba(139, 92, 246, 0.1);
+            color: #a78bfa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .accordion-header-text {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .accordion-title {
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: var(--text-primary);
+        }
+        .accordion-desc {
+            font-size: 0.76rem;
+            color: var(--text-secondary);
+            margin-top: 1px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .accordion-chevron {
+            font-size: 0.72rem;
+            color: var(--text-secondary);
+            transition: transform 0.2s;
+        }
+        .accordion-chevron.open {
+            transform: rotate(180deg);
+        }
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.25s ease-out;
+            background: rgba(0, 0, 0, 0.15);
+        }
+        .accordion-content.open {
+            max-height: 2000px;
+            transition: max-height 0.3s ease-in;
+        }
+        .accordion-content-inner {
+            padding: 18px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* iOS-style toggle switches */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider.round {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: var(--border);
+            transition: .3s;
+            border-radius: 24px;
+        }
+        .slider.round:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+        input:checked + .slider.round {
+            background-color: var(--persona-accent);
+        }
+        input:checked + .slider.round:before {
+            transform: translateX(20px);
+        }
+
+        /* Checkbox groups */
+        .checkbox-group-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 10px;
+            background: rgba(0,0,0,0.1);
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+        }
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            color: var(--text-primary);
+            user-select: none;
+        }
+        .checkbox-item input {
+            width: auto;
+            cursor: pointer;
+        }
+
+        /* Tags inputs */
+        .tags-input-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .tags-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            min-height: 32px;
+        }
+        .tag-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(139, 92, 246, 0.12);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 20px;
+            padding: 3px 10px;
+            font-size: 0.78rem;
+            color: #c4b5fd;
+        }
+        .tag-close {
+            color: #a78bfa;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.85rem;
+            margin-left: 2px;
+        }
+        .tag-close:hover {
+            color: #ef4444;
+        }
+        .btn-add-tag {
+            padding: 8px 14px;
+            background: rgba(139, 92, 246, 0.2);
+            border: 1px solid rgba(139, 92, 246, 0.4);
+            color: #c4b5fd;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            width: auto;
+        }
+        .btn-add-tag:hover {
+            background: rgba(139, 92, 246, 0.35);
+        }
+        .tag-suggestions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            margin-top: 4px;
+        }
+        .suggestion-chip {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            border-radius: 12px;
+            padding: 2px 8px;
+            font-size: 0.72rem;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .suggestion-chip:hover {
+            background: rgba(139, 92, 246, 0.1);
+            color: #c4b5fd;
+            border-color: rgba(139, 92, 246, 0.3);
+        }
+
+        /* Dialogue Example Repeater */
+        .dialogue-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+        .dialogue-pair-card {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .dialogue-delete-btn {
+            font-size: 0.72rem;
+            color: #ef4444;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .dialogue-delete-btn:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Challenge DB Seeding Panel</h1>
+    <button class="btn-secondary" id="headerSampleBtn" onclick="loadSampleData()">Load Sample (Katrina Mock)</button>
+</div>
+
+<div class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('challenge', this)">⚔️ &nbsp;Challenges</button>
+    <button class="tab-btn persona-tab" onclick="switchTab('persona', this)">🎭 &nbsp;Personas</button>
+    <button class="tab-btn category-tab" onclick="switchTab('category', this)">📁 &nbsp;Categories</button>
+</div>
+
+<!-- ═══════════════════ CHALLENGE TAB ═══════════════════ -->
+<div class="tab-content active" id="tab-challenge">
+<div class="layout">
+    <div class="form-container" id="creatorForm" style="display:flex; flex-direction:column; gap:0;">
+        <div style="margin-bottom:18px; display:flex; gap:10px; align-items:center; background:rgba(14,165,233,0.06); padding:10px 14px; border-radius:8px; border:1px solid rgba(14,165,233,0.15);">
+            <label style="margin-bottom:0; font-size:0.8rem; font-weight:700; color:#38bdf8; white-space:nowrap;">⚔️ Edit Existing:</label>
+            <select id="load_challenge_select" onchange="loadSelectedChallenge()" style="font-size:0.8rem; padding:6px 10px; background:var(--bg-input); border:1px solid var(--border); border-radius:6px; color:white; flex:1;">
+                <option value="">-- Start from Scratch / Create New --</option>
+            </select>
+            <button id="delete_challenge_btn" onclick="deleteSelectedChallenge()" style="display:none; padding:6px 12px; background:#ef4444; border:1px solid #ef4444; border-radius:6px; color:white; font-size:0.8rem; font-weight:700; cursor:pointer; margin:0;">Delete</button>
+        </div>
+        
+        <div class="section-title" style="margin-top:0;">Core Setup</div>
+        <div class="form-grid-2">
+            <div class="form-group"><label>Challenge ID</label><input type="text" id="sc_id" placeholder="e.g., ask_for_date"></div>
+            <div class="form-group"><label>Difficulty</label>
+                <select id="sc_difficulty">
+                    <option value="beginner">Beginner</option>
+                    <option value="intermediate">Intermediate</option>
+                    <option value="advance">Advance</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group"><label>Title</label><input type="text" id="sc_title"></div>
+        <div class="form-group"><label>Subtitle</label><input type="text" id="sc_subtitle"></div>
+        <div class="form-group"><label>Description</label><textarea id="sc_description" rows="2"></textarea></div>
+        <div class="form-group"><label>Short Description</label><input type="text" id="sc_short_desc"></div>
+        
+        <div class="form-grid-2">
+            <div class="form-group"><label>Category</label>
+                <select id="sc_categories">
+                    <option value="">Select Category</option>
+                </select>
+            </div>
+
+            <!-- ── Suggested Personas Grid Picker ── -->
+            <div class="form-group" style="grid-column: 1 / -1;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                    <label>Suggested Personas <span style="font-size:0.73rem;font-weight:400;color:var(--text-secondary)">(max 5)</span></label>
+                    <span id="spCountBadge" style="font-size:0.72rem;color:var(--text-secondary);background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:4px;padding:2px 7px">0 / 5 selected</span>
+                </div>
+                <input type="text" id="sp_search" placeholder="Filter personas by name…" style="margin-bottom:10px" oninput="spFilter()">
+                <div class="sp-grid" id="spGrid">
+                    <div class="pp-state-msg"><span class="pp-spinner"></span>Loading personas…</div>
+                </div>
+                <div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:8px">Selected:</div>
+                <div id="sp_tags" style="display:flex;flex-wrap:wrap;gap:6px;min-height:28px">
+                    <span style="font-size:0.78rem;color:var(--text-secondary)">None selected</span>
+                </div>
+                <input type="hidden" id="sc_suggested_personas">
+            </div>
+
+            <div class="form-group"><label>Estimated Minutes</label><input type="number" id="sc_duration" value="5"></div>
+            <div class="form-group">
+                <label>First Message from Persona?</label>
+                <div style="display:flex; align-items:center; height:42px;">
+                    <label class="switch challenge-switch" style="--persona-accent: var(--accent);">
+                        <input type="checkbox" id="sc_first_msg" onchange="generatePayload()">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div class="section-title">Rules & Engine Enforcements</div>
+        <div class="form-grid-3">
+            <div class="form-group"><label>Time Limit (Secs)</label><input type="number" id="sc_time_limit" value="300"></div>
+            <div class="form-group"><label>Max Turn Count</label><input type="number" id="sc_max_turns" value="12"></div>
+            <div class="form-group"><label>Hint Frequency</label><input type="text" id="sc_hint_freq" value="high"></div>
+        </div>
+
+        <div class="section-title">Difficulty Modifiers (0.0 - 1.0)</div>
+        <div class="form-grid-2">
+            <div class="form-group"><label>Resistance Level</label>
+                <div class="slider-group"><input type="range" id="df_resistance" min="0" max="1" step="0.1" value="0.2"><span class="slider-val" id="df_resistance_v">0.2</span></div>
+            </div>
+            <div class="form-group"><label>Required Trust Score</label>
+                <div class="slider-group"><input type="range" id="df_trust" min="0" max="1" step="0.1" value="0.4"><span class="slider-val" id="df_trust_v">0.4</span></div>
+            </div>
+            <div class="form-group"><label>Positive Signal Threshold</label>
+                <div class="slider-group"><input type="range" id="df_signal" min="0" max="1" step="0.1" value="0.3"><span class="slider-val" id="df_signal_v">0.3</span></div>
+            </div>
+            <div class="form-group"><label>Mistake Tolerance</label>
+                <div class="slider-group"><input type="range" id="df_mistake" min="0" max="1" step="0.1" value="0.9"><span class="slider-val" id="df_mistake_v">0.9</span></div>
+            </div>
+            <div class="form-group"><label>Skepticism Level</label>
+                <div class="slider-group"><input type="range" id="df_skepticism" min="0" max="1" step="0.1" value="0.1"><span class="slider-val" id="df_skepticism_v">0.1</span></div>
+            </div>
+            <div class="form-group"><label>Emotional Openness</label>
+                <div class="slider-group"><input type="range" id="df_openness" min="0" max="1" step="0.1" value="0.9"><span class="slider-val" id="df_openness_v">0.9</span></div>
+            </div>
+        </div>
+
+        <div class="section-title">Context Environment Details</div>
+        <div class="form-group"><label>Setting Synopsis</label><textarea id="ctx_setting" rows="2"></textarea></div>
+        <div class="form-grid-2">
+            <div class="form-group"><label>Location</label><input type="text" id="ctx_location"></div>
+            <div class="form-group"><label>Time of Day</label><input type="text" id="ctx_time"></div>
+            <div class="form-group"><label>Ambience Mood</label><input type="text" id="ctx_mood"></div>
+            <div class="form-group"><label>Interaction Platform</label><input type="text" id="ctx_platform" placeholder="Instagram DMs"></div>
+        </div>
+        <div class="form-grid-2">
+            <div class="form-group"><label>Goal</label><input type="text" id="ctx_goal"></div>
+            <div class="form-group"><label>Stakes</label><input type="text" id="ctx_stakes"></div>
+        </div>
+        <div class="form-group"><label>Background Sounds (Comma separated)</label><input type="text" id="ctx_sounds"></div>
+        <div class="form-group"><label>Visual Details (Comma separated)</label><input type="text" id="ctx_visuals"></div>
+
+        <div class="section-title">Persona Assignment</div>
+        <div class="persona-picker-wrap">
+            <div class="picker-header">
+                <span style="font-size:0.82rem;color:var(--text-secondary)">Pick a persona for this challenge</span>
+                <div style="display:flex;align-items:center;gap:8px">
+                    <span class="optional-label">Optional</span>
+                    <div class="selected-persona-badge" id="ppSelectedBadge" style="display:none">
+                        <span id="ppSelectedName"></span>
+                        <button onclick="ppClearSelection()" title="Clear">×</button>
+                    </div>
+                </div>
+            </div>
+            <input type="text" class="persona-search" id="ppSearch" placeholder="Search by name…" oninput="ppFilter()">
+            <div id="ppGridWrap"><div class="pp-state-msg"><span class="pp-spinner"></span>Loading personas…</div></div>
+        </div>
+    </div>
+
+    <!-- ── RIGHT PANEL ── -->
+    <div class="preview-container">
+
+        <!-- JSON Import Panel -->
+        <div class="import-panel" id="importPanel">
+            <div class="import-header" onclick="toggleImport()">
+                <div class="import-header-left">
+                    <span style="font-size:1rem">📥</span>
+                    <span class="import-header-label">Import JSON</span>
+                    <span class="import-badge">Fast Fill</span>
+                </div>
+                <span class="import-chevron" id="importChevron">▼</span>
+            </div>
+            <div class="import-body" id="importBody">
+                <textarea id="importTextarea" placeholder='Paste your challenge JSON here…
+
+{
+  "id": "ask_for_date",
+  "title": "Shooting Your Shot",
+  "difficulty": "beginner",
+  "difficulty_settings": { ... },
+  "context": { ... },
+  ...
+}'></textarea>
+                <div class="import-actions">
+                    <button class="btn-import" onclick="loadFromJson()">⚡ Load Into Form</button>
+                    <button class="btn-import-clear" onclick="clearImport()">Clear</button>
+                </div>
+                <div class="import-feedback" id="importFeedback"></div>
+            </div>
+        </div>
+
+        <button class="btn-primary" onclick="submitToDatabase()">Post To Database Node</button>
+        <div class="toast" id="apiToast"></div>
+    </div>
+</div>
+</div>
+
+<!-- ═══════════════════ PERSONA TAB ═══════════════════ -->
+<div class="tab-content" id="tab-persona">
+<div class="layout">
+    <div class="form-container" id="personaFormContainer" style="display:flex; flex-direction:column; gap:0;">
+        <!-- Image and Name header inside the form for high premium vibe -->
+        <div class="img-preview-wrap" style="margin-bottom:18px;">
+            <div class="img-preview" id="p_img_preview">
+                <span class="placeholder">🎭</span>
+            </div>
+            <div style="flex:1; display:flex; flex-direction:column; gap:4px;">
+                <span style="font-size:0.8rem; color:var(--text-secondary); font-weight:600;">NEW CREATION</span>
+                <span style="font-size:1.25rem; font-weight:800; color:var(--persona-accent);">Persona Architect</span>
+            </div>
+        </div>
+        <div style="margin-bottom:18px; display:flex; gap:10px; align-items:center; background:rgba(139,92,246,0.06); padding:10px 14px; border-radius:8px; border:1px solid rgba(139,92,246,0.15);">
+            <label style="margin-bottom:0; font-size:0.8rem; font-weight:700; color:#c4b5fd; white-space:nowrap;">✏️ Edit Existing:</label>
+            <select id="load_persona_select" onchange="loadSelectedPersona()" style="font-size:0.8rem; padding:6px 10px; background:var(--bg-input); border:1px solid var(--border); border-radius:6px; color:white; flex:1;">
+                <option value="">-- Start from Scratch / Create New --</option>
+            </select>
+        </div>
+        <div id="persona-form-dynamic" style="display:flex; flex-direction:column;"></div>
+    </div>
+
+    <div class="preview-container">
+        <!-- Persona JSON Import Panel -->
+        <div class="import-panel" id="personaImportPanel" style="margin-bottom:16px; border-color: rgba(139,92,246,0.3);">
+            <div class="import-header" onclick="togglePersonaImport()" style="background: rgba(139,92,246,0.05); padding: 11px 16px;">
+                <div class="import-header-left">
+                    <span style="font-size:1rem">📥</span>
+                    <span class="import-header-label" style="color:#c4b5fd">Import Persona JSON</span>
+                    <span class="import-badge" style="background:rgba(139,92,246,0.15); border-color:rgba(139,92,246,0.3); color:#c4b5fd">Fast Fill</span>
+                </div>
+                <span class="import-chevron" id="personaImportChevron" style="color:#a78bfa">▼</span>
+            </div>
+            <div class="import-body" id="personaImportBody">
+                <textarea id="personaImportTextarea" placeholder='Paste your persona JSON here…
+
+{
+  "name": "Virat Kohli",
+  "desc": "Indian cricketer...",
+  "traits": {
+    "identity": { "nickname": "Chiku", ... },
+    ...
+  },
+  "is_human": true,
+  "category": "Celebrity"
+}' style="border-color: rgba(139,92,246,0.25); color: #c4b5fd;"></textarea>
+                <div class="import-actions">
+                    <button class="btn-import" onclick="loadPersonaFromJson()" style="background: rgba(139,92,246,0.15); border-color: rgba(139,92,246,0.35); color: #c4b5fd;">⚡ Load Into Form</button>
+                    <button class="btn-import-clear" onclick="clearPersonaImport()">Clear</button>
+                </div>
+                <div class="import-feedback" id="personaImportFeedback"></div>
+            </div>
+        </div>
+
+        <div class="section-title purple">Live Persona Preview</div>
+
+        <div class="persona-card-preview" id="persona_card_preview">
+            <div class="pname" id="pv_name">Unnamed Persona</div>
+            <div class="pdesc" id="pv_desc">No description yet.</div>
+            <div class="ptrait-list" id="pv_traits"></div>
+        </div>
+
+        <div style="margin-top: 16px;">
+            <div class="section-title purple">API Payload</div>
+            <pre id="personaJsonPreview">{}</pre>
+        </div>
+
+        <button class="btn-primary purple" style="margin-top:10px" onclick="submitPersona()">Post Persona To Database</button>
+        <div class="toast" id="personaToast"></div>
+    </div>
+</div>
+</div>
+
+<!-- ═══════════════════ CATEGORY TAB ═══════════════════ -->
+<div class="tab-content" id="tab-category">
+<div class="layout">
+    <div class="form-container" style="display:flex; flex-direction:column; gap:0;">
+        <div class="section-title" id="categoryFormTitle">Add New Category</div>
+        <div class="form-group"><label>Category Name</label><input type="text" id="cat_name" placeholder="e.g., Dating"></div>
+        <div class="form-group"><label>Keywords (Comma separated)</label><input type="text" id="cat_keywords" placeholder="e.g., Romance, Dating, Flirting"></div>
+        <div class="form-group"><label>Icon Name (Material Icon name)</label><input type="text" id="cat_icon" placeholder="e.g., favorite"></div>
+        <div class="form-group">
+            <label style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:6px">Or pick a preset icon:</label>
+            <div id="iconPresetPalette" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;"></div>
+        </div>
+        <div class="form-group"><label>Gradient Colors (Comma separated hex codes)</label><input type="text" id="cat_colors" placeholder="e.g., #B71C1C, #000000"></div>
+        <div class="form-group">
+            <label style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:6px">Or pick a preset color:</label>
+            <div id="colorPresetPalette" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;"></div>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button class="btn-primary" id="createCategoryBtn" style="margin-top:10px; flex: 1;" onclick="createCategory()">Create Category</button>
+            <button class="btn-secondary" id="cancelCategoryEditBtn" style="margin-top:10px; display:none;" onclick="cancelCategoryEdit()">Cancel Edit</button>
+        </div>
+        <div class="toast" id="categoryToast"></div>
+    </div>
+    
+    <div class="preview-container">
+        <div class="section-title">Existing Categories</div>
+        <div id="categoriesList" style="display:flex; flex-direction:column; gap:10px; max-height: 500px; overflow-y: auto;">
+            <!-- Categories will be rendered here dynamically -->
+        </div>
+    </div>
+</div>
+</div>
+
+<script>
+
+    // ─────────────────── SHARED STATE ───────────────────
+    let ppAll = [], ppFiltered = [], ppSelected = null;
+    let spSelected = [], spFiltered = [];
+    let chAll = [];
+
+    // ─────────────────── TAB SWITCHING ───────────────────
+    function switchTab(tab, btn) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('tab-' + tab).classList.add('active');
+        btn.classList.add('active');
+        document.getElementById('headerSampleBtn').style.display = tab === 'challenge' ? '' : 'none';
+    }
+
+    // ─────────────────── CHALLENGE FORM ───────────────────
+    const challengeFields = [
+        'sc_id', 'sc_difficulty', 'sc_title', 'sc_subtitle', 'sc_description', 'sc_short_desc',
+        'sc_categories', 'sc_duration', 'sc_time_limit', 'sc_max_turns', 'sc_hint_freq',
+        'df_resistance', 'df_trust', 'df_signal', 'df_mistake', 'df_skepticism', 'df_openness',
+        'ctx_setting', 'ctx_location', 'ctx_time', 'ctx_mood', 'ctx_platform', 'ctx_goal', 'ctx_stakes',
+        'ctx_sounds', 'ctx_visuals'
+    ];
+
+    challengeFields.forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => {
+            if (el.type === 'range') document.getElementById(`${id}_v`).innerText = el.value;
+            generatePayload();
+        });
+    });
+
+    function cleanCommaList(str) {
+        if (!str) return [];
+        return str.split(',').map(i => i.trim()).filter(i => i.length > 0);
+    }
+
+    function setField(id, val) {
+        const el = document.getElementById(id);
+        if (!el || val === undefined || val === null) return;
+        el.value = val;
+        // flash animation
+        el.classList.remove('field-flashed');
+        void el.offsetWidth;
+        el.classList.add('field-flashed');
+    }
+
+    function setSlider(key, val) {
+        if (val === undefined || val === null) return;
+        const el = document.getElementById(`df_${key}`);
+        const label = document.getElementById(`df_${key}_v`);
+        if (!el) return;
+        el.value = val;
+        label.innerText = val;
+        el.classList.remove('field-flashed');
+        void el.offsetWidth;
+        el.classList.add('field-flashed');
+    }
+
+    function generatePayload() {
+        const payload = {
+            id: document.getElementById('sc_id').value,
+            title: document.getElementById('sc_title').value,
+            subtitle: document.getElementById('sc_subtitle').value,
+            description: document.getElementById('sc_description').value,
+            short_description: document.getElementById('sc_short_desc').value,
+            categories: document.getElementById('sc_categories').value ? [document.getElementById('sc_categories').value] : [],
+            suggested_personas: spSelected.map(p => p.id),
+            difficulty: document.getElementById('sc_difficulty').value,
+            difficulty_settings: {
+                resistance_level: parseFloat(document.getElementById('df_resistance').value),
+                required_trust_score: parseFloat(document.getElementById('df_trust').value),
+                positive_signal_threshold: parseFloat(document.getElementById('df_signal').value),
+                mistake_tolerance: parseFloat(document.getElementById('df_mistake').value),
+                hint_frequency: document.getElementById('sc_hint_freq').value,
+                skepticism_level: parseFloat(document.getElementById('df_skepticism').value),
+                emotional_openness: parseFloat(document.getElementById('df_openness').value)
+            },
+            estimated_duration_minutes: parseInt(document.getElementById('sc_duration').value) || 0,
+            challenge_rules: {
+                time_limit_seconds: parseInt(document.getElementById('sc_time_limit').value) || 0,
+                max_turns: parseInt(document.getElementById('sc_max_turns').value) || 0,
+                allow_pause: false,
+                auto_end_on_success: true,
+                auto_end_on_failure: true
+            },
+            image_url: "",
+            selected_persona_id: ppSelected ? ppSelected.id : null,
+            first_message_from_persona: document.getElementById('sc_first_msg').checked,
+            context: {
+                challenge_id: document.getElementById('sc_id').value,
+                setting: document.getElementById('ctx_setting').value,
+                environment: {
+                    location: document.getElementById('ctx_location').value,
+                    time_of_day: document.getElementById('ctx_time').value,
+                    ambience: document.getElementById('ctx_mood').value,
+                    background_sounds: cleanCommaList(document.getElementById('ctx_sounds').value),
+                    visual_details: cleanCommaList(document.getElementById('ctx_visuals').value),
+                    mood: document.getElementById('ctx_mood').value
+                },
+                goal: document.getElementById('ctx_goal').value,
+                stakes: document.getElementById('ctx_stakes').value,
+                platform: document.getElementById('ctx_platform').value
+            }
+        };
+        return payload;
+    }
+
+    // ─────────────────── POPULATE FORM FROM OBJECT ───────────────────
+    // Shared by both loadSampleData() and loadFromJson()
+    function populateForm(d) {
+        setField('sc_id',        d.id || '');
+        setField('sc_title',     d.title || '');
+        setField('sc_subtitle',  d.subtitle || '');
+        setField('sc_description', d.description || '');
+        setField('sc_short_desc',  d.short_description || '');
+        setField('sc_duration',  d.estimated_duration_minutes ?? d.duration ?? '');
+        setField('sc_difficulty', d.difficulty || 'beginner');
+        document.getElementById('sc_first_msg').checked = d.first_message_from_persona || false;
+
+        if (d.categories) {
+            const cat = Array.isArray(d.categories) && d.categories.length > 0 ? d.categories[0] : (typeof d.categories === 'string' ? d.categories : '');
+            setField('sc_categories', cat);
+        } else {
+            setField('sc_categories', '');
+        }
+
+        // Rules
+        const rules = d.challenge_rules || {};
+        setField('sc_time_limit', rules.time_limit_seconds ?? d.time_limit ?? '');
+        setField('sc_max_turns',  rules.max_turns ?? d.max_turns ?? '');
+
+        // Difficulty settings
+        const ds = d.difficulty_settings || {};
+        setSlider('resistance', ds.resistance_level   ?? d.resistance ?? '');
+        setSlider('trust',      ds.required_trust_score ?? d.trust ?? '');
+        setSlider('signal',     ds.positive_signal_threshold ?? d.signal ?? '');
+        setSlider('mistake',    ds.mistake_tolerance  ?? d.mistake ?? '');
+        setSlider('skepticism', ds.skepticism_level   ?? d.skepticism ?? '');
+        setSlider('openness',   ds.emotional_openness ?? d.openness ?? '');
+        setField('sc_hint_freq', ds.hint_frequency || d.hint_freq || '');
+
+        // Context
+        const ctx = d.context || {};
+        const env = ctx.environment || {};
+        setField('ctx_setting',  ctx.setting  || d.setting  || '');
+        setField('ctx_location', env.location  || d.location || '');
+        setField('ctx_time',     env.time_of_day || d.time   || '');
+        setField('ctx_mood',     env.ambience || env.mood || d.mood || '');
+        setField('ctx_platform', ctx.platform  || d.platform || '');
+        setField('ctx_goal',     ctx.goal      || d.goal     || '');
+        setField('ctx_stakes',   ctx.stakes    || d.stakes   || '');
+
+        const sounds = env.background_sounds || d.sounds || '';
+        setField('ctx_sounds', Array.isArray(sounds) ? sounds.join(', ') : sounds);
+
+        const visuals = env.visual_details || d.visuals || '';
+        setField('ctx_visuals', Array.isArray(visuals) ? visuals.join(', ') : visuals);
+
+        // Suggested Personas
+        if (d.suggested_personas && Array.isArray(d.suggested_personas)) {
+            spSelected = d.suggested_personas
+                .map(id => ppAll.find(p => p.id == id))
+                .filter(p => p !== undefined);
+        } else {
+            spSelected = [];
+        }
+        spRenderGrid();
+        spRenderTags();
+
+        // Selected Persona
+        const selId = d.selected_persona_id || d.selected_persona || null;
+        if (selId) {
+            ppSelected = ppAll.find(p => p.id == selId) || null;
+        } else {
+            ppSelected = null;
+        }
+        const badge = document.getElementById('ppSelectedBadge');
+        if (ppSelected) {
+            badge.style.display = 'flex';
+            document.getElementById('ppSelectedName').textContent = ppSelected.name || 'Persona #' + ppSelected.id;
+        } else {
+            badge.style.display = 'none';
+        }
+        ppRender();
+
+        generatePayload();
+    }
+
+    function loadSampleData() {
+        populateForm({
+            id: "ask_for_date",
+            title: "Shooting Your Shot",
+            subtitle: "Convince Katrina to go on a date...",
+            short_description: "Land the date in just five minutes.",
+            description: "Use charm, confidence, and wit to persuade her to skip the glamorous gala and grab pizza with you instead.",
+            categories: "Dating, Social Skills, Confidence",
+            difficulty: "beginner",
+            duration: 5,
+            challenge_rules: { time_limit_seconds: 300, max_turns: 12 },
+            difficulty_settings: {
+                resistance_level: 0.2, required_trust_score: 0.4,
+                positive_signal_threshold: 0.3, mistake_tolerance: 0.9,
+                hint_frequency: "high", skepticism_level: 0.1, emotional_openness: 0.9
+            },
+            context: {
+                setting: "Inside a movie set trailer during a quiet break between takes.",
+                environment: {
+                    location: "Private movie trailer on a Hollywood studio lot",
+                    time_of_day: "Evening", ambience: "Relaxed but curious",
+                    background_sounds: ["Distant crew chatter", "Walkie-talkies crackling", "Soft hum of AC"],
+                    visual_details: ["A makeup mirror surrounded by warm lights", "Designer outfits", "Untouched tray of snacks", "Half-finished script"]
+                },
+                goal: "Convince them to ditch the gala and grab pizza.",
+                stakes: "Avoid being left on read and protect your ego.",
+                platform: "Instagram DMs"
+            }
+        });
+    }
+
+    // ─────────────────── JSON IMPORT PANEL ───────────────────
+    function toggleImport() {
+        const body    = document.getElementById('importBody');
+        const chevron = document.getElementById('importChevron');
+        const open    = body.classList.toggle('open');
+        chevron.classList.toggle('open', open);
+    }
+
+    function loadFromJson() {
+        const raw = document.getElementById('importTextarea').value.trim();
+        const fb  = document.getElementById('importFeedback');
+        fb.className = 'import-feedback';
+        fb.textContent = '';
+
+        if (!raw) {
+            fb.className = 'import-feedback error';
+            fb.textContent = '⚠️ Textarea is empty — paste your JSON first.';
+            return;
+        }
+
+        let parsed;
+        try {
+            parsed = JSON.parse(raw);
+        } catch (e) {
+            fb.className = 'import-feedback error';
+            fb.textContent = `✗ Invalid JSON — ${e.message}`;
+            return;
+        }
+
+        try {
+            populateForm(parsed);
+            const filled = Object.keys(parsed).length;
+            fb.className = 'import-feedback success';
+            fb.textContent = `✓ Loaded ${filled} top-level keys into the form.`;
+
+            // Scroll form into view
+            document.getElementById('creatorForm').scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (e) {
+            fb.className = 'import-feedback error';
+            fb.textContent = `✗ Error mapping fields — ${e.message}`;
+        }
+    }
+
+    function clearImport() {
+        document.getElementById('importTextarea').value = '';
+        const fb = document.getElementById('importFeedback');
+        fb.className = 'import-feedback';
+        fb.textContent = '';
+    }
+
+    // ─────────────────── PERSONA JSON IMPORT PANEL ───────────────────
+    function togglePersonaImport() {
+        const body    = document.getElementById('personaImportBody');
+        const chevron = document.getElementById('personaImportChevron');
+        const open    = body.classList.toggle('open');
+        chevron.classList.toggle('open', open);
+    }
+
+    function loadPersonaFromJson() {
+        const raw = document.getElementById('personaImportTextarea').value.trim();
+        const fb  = document.getElementById('personaImportFeedback');
+        fb.className = 'import-feedback';
+        fb.textContent = '';
+
+        if (!raw) {
+            fb.className = 'import-feedback error';
+            fb.textContent = '⚠️ Textarea is empty — paste your JSON first.';
+            return;
+        }
+
+        let parsed;
+        try {
+            parsed = JSON.parse(raw);
+        } catch (e) {
+            fb.className = 'import-feedback error';
+            fb.textContent = `✗ Invalid JSON — ${e.message}`;
+            return;
+        }
+
+        try {
+            populatePersonaForm(parsed);
+            const filled = Object.keys(parsed).length;
+            fb.className = 'import-feedback success';
+            fb.textContent = `✓ Loaded ${filled} fields into the Persona Architect.`;
+
+            // Scroll form into view
+            document.getElementById('personaFormContainer').scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (e) {
+            fb.className = 'import-feedback error';
+            fb.textContent = `✗ Error mapping fields — ${e.message}`;
+        }
+    }
+
+    function clearPersonaImport() {
+        document.getElementById('personaImportTextarea').value = '';
+        const fb = document.getElementById('personaImportFeedback');
+        fb.className = 'import-feedback';
+        fb.textContent = '';
+    }
+
+    async function submitToDatabase() {
+        const payload = generatePayload();
+        const toast = document.getElementById('apiToast');
+        toast.style.display = "block";
+        toast.style.background = "#1e293b";
+        toast.style.color = "white";
+        toast.innerText = "Transmitting to engine database...";
+        console.log("Submitting payload:", payload);
+        try {
+            const response = await fetch('http://localhost:8000/challenges', {
+                method: 'POST',
+                headers: { 
+                    'accept': 'application/json', 
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer example_jwt_token'
+                },
+                body: JSON.stringify(payload)
+            });
+            if (response.ok) {
+                toast.style.background = "rgba(16, 185, 129, 0.2)";
+                toast.style.color = "var(--success)";
+                toast.innerText = "✓ Record created successfully inside local database!";
+                const savedId = payload.id;
+                await chFetch();
+                const select = document.getElementById('load_challenge_select');
+                if (select) {
+                    select.value = savedId;
+                    loadSelectedChallenge();
+                }
+            } else {
+                toast.style.background = "rgba(239, 68, 68, 0.2)";
+                toast.style.color = "#ef4444";
+                toast.innerText = `API Rejected Record: Server error code ${response.status}`;
+            }
+        } catch (error) {
+            toast.style.background = "rgba(239, 68, 68, 0.2)";
+            toast.style.color = "#ef4444";
+            toast.innerText = "Network Error: Ensure your endpoint application is up on port 8000.";
+        }
+    }
+
+    async function chFetch() {
+        try {
+            const res = await fetch('http://localhost:8000/challenges?for_user_only=false', {
+                headers: {
+                    'Authorization': 'Bearer example_jwt_token'
+                }
+            });
+            if (!res.ok) throw new Error(res.status);
+            const data = await res.json();
+            chAll = Array.isArray(data) ? data : (data.challenges || data.items || []);
+            updateChallengeDropdown();
+        } catch (e) {
+            console.error("Could not load challenges:", e);
+        }
+    }
+
+    function updateChallengeDropdown() {
+        const select = document.getElementById('load_challenge_select');
+        if (!select) return;
+        const currentVal = select.value;
+        select.innerHTML = '<option value="">-- Start from Scratch / Create New --</option>' +
+            chAll.map(c => `<option value="${c.id}">${c.title || c.id} (${c.id})</option>`).join('');
+        select.value = currentVal;
+    }
+
+    function loadSelectedChallenge() {
+        const select = document.getElementById('load_challenge_select');
+        const deleteBtn = document.getElementById('delete_challenge_btn');
+        if (!select) return;
+        const id = select.value;
+        if (!id) {
+            populateForm({
+                id: "",
+                title: "",
+                subtitle: "",
+                short_description: "",
+                description: "",
+                categories: "",
+                difficulty: "beginner",
+                duration: 5,
+                challenge_rules: { time_limit_seconds: 300, max_turns: 12 },
+                difficulty_settings: {
+                    resistance_level: 0.2, required_trust_score: 0.4,
+                    positive_signal_threshold: 0.3, mistake_tolerance: 0.9,
+                    hint_frequency: "high", skepticism_level: 0.1, emotional_openness: 0.9
+                },
+                context: {
+                    setting: "",
+                    environment: {
+                        location: "",
+                        time_of_day: "", ambience: "",
+                        background_sounds: [],
+                        visual_details: []
+                    },
+                    goal: "",
+                    stakes: "",
+                    platform: ""
+                }
+            });
+            if (deleteBtn) deleteBtn.style.display = 'none';
+            return;
+        }
+        
+        const challenge = chAll.find(c => c.id === id);
+        if (challenge) {
+            populateForm(challenge);
+            if (deleteBtn) deleteBtn.style.display = 'inline-block';
+        }
+    }
+
+    async function deleteSelectedChallenge() {
+        const select = document.getElementById('load_challenge_select');
+        if (!select) return;
+        const id = select.value;
+        if (!id) return;
+        if (!confirm(`Are you sure you want to delete the challenge "${id}"? This will permanently delete all associated attempts, game sessions, and message history.`)) {
+            return;
+        }
+        
+        const toast = document.getElementById('apiToast');
+        toast.style.display = "block";
+        toast.style.background = "#1e293b";
+        toast.style.color = "white";
+        toast.innerText = "Deleting challenge from database...";
+        
+        try {
+            const res = await fetch(`http://localhost:8000/challenges/${id}`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': 'Bearer example_jwt_token'
+                }
+            });
+            if (res.ok) {
+                toast.style.background = "rgba(16, 185, 129, 0.2)";
+                toast.style.color = "var(--success)";
+                toast.innerText = `✓ Challenge "${id}" deleted successfully!`;
+                select.value = "";
+                loadSelectedChallenge();
+                await chFetch();
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                toast.style.background = "rgba(239, 68, 68, 0.2)";
+                toast.style.color = "#ef4444";
+                toast.innerText = `Delete Rejected: ${errData.detail || 'Server error code ' + res.status}`;
+            }
+        } catch (error) {
+            toast.style.background = "rgba(239, 68, 68, 0.2)";
+            toast.style.color = "#ef4444";
+            toast.innerText = "Network Error: Ensure your endpoint application is up on port 8000.";
+        }
+    }
+
+    generatePayload();
+
+    // ─────────────────── PERSONA ASSIGNMENT PICKER ───────────────────
+    async function ppFetch() {
+        try {
+            const res = await fetch('http://localhost:8000/all-persona?limit=50&offset=0', {
+                headers: {
+                    'Authorization': 'Bearer example_jwt_token'
+                }
+            });
+            if (!res.ok) throw new Error(res.status);
+            const data = await res.json();
+            ppAll = Array.isArray(data) ? data : (data.personas || data.items || []);
+            ppFiltered = [...ppAll];
+            ppRender();
+            spFiltered = [...ppAll];
+            spRenderGrid();
+            updatePersonaDropdown();
+        } catch {
+            document.getElementById('ppGridWrap').innerHTML =
+                '<div class="pp-state-msg" style="color:#ef4444">Could not load personas — is your server running on port 8000?</div>';
+            document.getElementById('spGrid').innerHTML =
+                '<div class="pp-state-msg" style="color:#ef4444">Could not load personas.</div>';
+        }
+    }
+
+    function updatePersonaDropdown() {
+        const select = document.getElementById('load_persona_select');
+        if (!select) return;
+        const currentVal = select.value;
+        select.innerHTML = '<option value="">-- Start from Scratch / Create New --</option>' +
+            ppAll.map(p => `<option value="${p.id}">${p.name || 'Persona #' + p.id}</option>`).join('');
+        select.value = currentVal;
+    }
+
+    function loadSelectedPersona() {
+        const id = document.getElementById('load_persona_select').value;
+        if (!id) {
+            populatePersonaForm({
+                name: '',
+                desc: '',
+                image_url: '',
+                is_human: false,
+                traits: '{}'
+            });
+            const subSpan = document.querySelector('#personaFormContainer .img-preview-wrap span');
+            if (subSpan) subSpan.textContent = 'NEW CREATION';
+            return;
+        }
+        const p = ppAll.find(x => x.id == id);
+        if (p) {
+            populatePersonaForm(p);
+            const subSpan = document.querySelector('#personaFormContainer .img-preview-wrap span');
+            if (subSpan) subSpan.textContent = `EDITING PERSONA #${p.id}`;
+        }
+    }
+
+    function ppFilter() {
+        const q = document.getElementById('ppSearch').value.trim().toLowerCase();
+        ppFiltered = q ? ppAll.filter(p => (p.name||'').toLowerCase().includes(q)) : [...ppAll];
+        ppRender();
+    }
+
+    function getDisplayTrait(p) {
+        if (!p || !p.traits) return '';
+        if (typeof p.traits === 'object') {
+            if (p.traits.custom_traits && p.traits.custom_traits.length > 0) {
+                return p.traits.custom_traits[0];
+            }
+            if (p.traits.personality_sliders) {
+                const sliders = Object.keys(p.traits.personality_sliders);
+                if (sliders.length > 0) {
+                    const t = sliders[0];
+                    return `${t.charAt(0).toUpperCase() + t.slice(1)} (${p.traits.personality_sliders[t]}/10)`;
+                }
+            }
+            return '';
+        }
+        return p.traits.split(',')[0].trim();
+    }
+
+    function ppRender() {
+        if (!ppFiltered.length) {
+            document.getElementById('ppGridWrap').innerHTML = '<div class="pp-state-msg">No personas found.</div>';
+            return;
+        }
+        const cards = ppFiltered.map(p => {
+            const sel = ppSelected && ppSelected.id === p.id;
+            const initials = (p.name||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+            const av = p.image_url
+                ? `<img src="${p.image_url}" onerror="this.parentElement.innerHTML='${initials}'" alt="">`
+                : initials;
+            const trait = getDisplayTrait(p);
+            return `<div class="pp-card${sel?' pp-selected':''}" onclick='ppSelect(${JSON.stringify(JSON.stringify(p))})'>
+                <div class="pp-avatar">${av}</div>
+                <div class="pp-name">${p.name||'Persona #'+p.id}</div>
+                ${trait ? `<div class="pp-trait">${trait}</div>` : ''}
+                ${sel ? '<div class="pp-check">✓</div>' : ''}
+            </div>`;
+        }).join('');
+        document.getElementById('ppGridWrap').innerHTML = `<div class="persona-picker-grid">${cards}</div>`;
+    }
+
+    function ppSelect(jsonStr) {
+        const p = JSON.parse(jsonStr);
+        ppSelected = (ppSelected && ppSelected.id === p.id) ? null : p;
+        const badge = document.getElementById('ppSelectedBadge');
+        if (ppSelected) {
+            badge.style.display = 'flex';
+            document.getElementById('ppSelectedName').textContent = ppSelected.name || 'Persona #' + ppSelected.id;
+        } else {
+            badge.style.display = 'none';
+        }
+        ppRender();
+        generatePayload();
+    }
+
+    function ppClearSelection() {
+        ppSelected = null;
+        document.getElementById('ppSelectedBadge').style.display = 'none';
+        ppRender();
+        generatePayload();
+    }
+
+    // ─────────────────── SUGGESTED PERSONAS GRID PICKER ───────────────────
+    function spFilter() {
+        const q = document.getElementById('sp_search').value.trim().toLowerCase();
+        spFiltered = q ? ppAll.filter(p => (p.name||'').toLowerCase().includes(q)) : [...ppAll];
+        spRenderGrid();
+    }
+
+    function spRenderGrid() {
+        const grid = document.getElementById('spGrid');
+        const maxed = spSelected.length >= 5;
+        if (!spFiltered.length) {
+            grid.innerHTML = '<div class="pp-state-msg">No personas found.</div>';
+            return;
+        }
+        grid.innerHTML = spFiltered.map(p => {
+            const sel = spSelected.some(s => s.id === p.id);
+            const disabled = !sel && maxed;
+            const ini = (p.name||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+            const av = p.image_url
+                ? `<img src="${p.image_url}" onerror="this.parentElement.innerHTML='<span style=\\'font-size:0.82rem\\'>${ini}</span>'" alt="">`
+                : `<span style="font-size:0.82rem">${ini}</span>`;
+            const trait = getDisplayTrait(p);
+            return `<div class="sp-card${sel?' sp-selected':''}${disabled?' sp-maxed':''}" onclick="spToggle(${p.id})">
+                <div class="sp-avatar">${av}</div>
+                <div class="pp-name">${p.name||'Persona #'+p.id}</div>
+                ${trait ? `<div class="pp-trait">${trait}</div>` : ''}
+                ${sel ? '<div class="sp-check">✓</div>' : ''}
+            </div>`;
+        }).join('');
+    }
+
+    function spToggle(id) {
+        const p = ppAll.find(x => x.id === id);
+        if (!p) return;
+        const idx = spSelected.findIndex(s => s.id === id);
+        if (idx >= 0) {
+            spSelected.splice(idx, 1);
+        } else {
+            if (spSelected.length >= 5) return;
+            spSelected.push(p);
+        }
+        spRenderGrid();
+        spRenderTags();
+        generatePayload();
+    }
+
+    function spRemove(id) {
+        spSelected = spSelected.filter(s => s.id !== id);
+        spRenderGrid();
+        spRenderTags();
+        generatePayload();
+    }
+
+    function spRenderTags() {
+        const container = document.getElementById('sp_tags');
+        document.getElementById('spCountBadge').textContent = `${spSelected.length} / 5 selected`;
+        if (!spSelected.length) {
+            container.innerHTML = `<span style="font-size:0.78rem;color:var(--text-secondary)">None selected</span>`;
+            document.getElementById('sc_suggested_personas').value = '';
+            return;
+        }
+        container.innerHTML = spSelected.map(p => {
+            const ini = (p.name||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+            const av = p.image_url
+                ? `<img src="${p.image_url}" class="sp-tag" style="width:20px;height:20px;border-radius:50%;object-fit:cover" onerror="this.outerHTML='<span class=\\'sp-tag-initials\\'>${ini}</span>'" alt="">`
+                : `<span class="sp-tag-initials">${ini}</span>`;
+            return `<span class="sp-tag">
+                ${av}
+                ${p.name||'#'+p.id}
+                <button class="sp-tag-remove" onclick="spRemove(${p.id})" title="Remove">×</button>
+            </span>`;
+        }).join('');
+        document.getElementById('sc_suggested_personas').value = spSelected.map(p => p.id).join(',');
+    }
+
+    // ─────────────────── PERSONA TAB (NEXT-GEN) ───────────────────
+    const personaSchema = {
+        identity: {
+            title: "Identity",
+            icon: "👤",
+            description: "Core details and bio information",
+            expanded: true,
+            fields: [
+                { name: "name", label: "Name", type: "text", required: true, placeholder: "e.g., George Washington" },
+                { name: "is_human", label: "Is Human?", type: "toggle", default: false },
+                { name: "category", label: "Category", type: "select", options: ["Real Human", "Fictional Character", "Celebrity", "Historical Figure", "AI Personality", "Mentor / Coach", "Custom Creator"] },
+                { name: "image_url", label: "Image URL", type: "text", placeholder: "https://example.com/image.jpg" },
+                { name: "desc", label: "Description", type: "textarea", required: true, placeholder: "Brief bio, vibe, or role...", rows: 2 },
+                { name: "nickname", label: "Nickname", type: "text", placeholder: "e.g., General" },
+                { name: "profession", label: "Profession", type: "text", placeholder: "e.g., President" },
+                { name: "age", label: "Age", type: "text", placeholder: "e.g., 57" },
+                { name: "nationality", label: "Nationality", type: "text", placeholder: "e.g., American" },
+                { name: "gender", label: "Gender", type: "text", placeholder: "e.g., Male" },
+                { name: "intro", label: "Short Introduction", type: "textarea", placeholder: "A quick intro line they might use...", rows: 2 }
+            ]
+        },
+        personality: {
+            title: "Core Personality",
+            icon: "⚡",
+            description: "Fine-tune psychological traits (0 to 10)",
+            fields: [
+                { name: "confidence", label: "Confidence", type: "slider", min: 0, max: 10, default: 5 },
+                { name: "humor", label: "Humor", type: "slider", min: 0, max: 10, default: 5 },
+                { name: "warmth", label: "Warmth", type: "slider", min: 0, max: 10, default: 5 },
+                { name: "curiosity", label: "Curiosity", type: "slider", min: 0, max: 10, default: 5 },
+                { name: "competitiveness", label: "Competitiveness", type: "slider", min: 0, max: 10, default: 5 },
+                { name: "patience", label: "Patience", type: "slider", min: 0, max: 10, default: 5 },
+                { name: "emotionality", label: "Emotionality", type: "slider", min: 0, max: 10, default: 5 },
+                { name: "assertiveness", label: "Assertiveness", type: "slider", min: 0, max: 10, default: 5 },
+                { name: "intelligence", label: "Intelligence", type: "slider", min: 0, max: 10, default: 5 },
+                { name: "playfulness", label: "Playfulness", type: "slider", min: 0, max: 10, default: 5 },
+                { name: "custom_traits", label: "Custom Personality Traits", type: "tags", placeholder: "Type a trait and press Enter..." }
+            ]
+        },
+        values: {
+            title: "Values & Beliefs",
+            icon: "🌟",
+            description: "What guides their actions and decisions?",
+            fields: [
+                { name: "core_values", label: "Core Values", type: "tags", placeholder: "e.g., Discipline, Family, Loyalty...", suggestions: ["Discipline", "Family", "Loyalty", "Ambition", "Freedom", "Growth", "Faith", "Adventure"] }
+            ]
+        },
+        speech: {
+            title: "Speech Style",
+            icon: "🗣️",
+            description: "How does this persona express themselves?",
+            fields: [
+                { name: "tone", label: "Primary Tone", type: "select", options: ["Casual", "Formal", "Friendly", "Intellectual", "Energetic", "Sarcastic", "Romantic"] },
+                { name: "modifiers", label: "Speech Modifiers", type: "checkboxes", options: ["Uses slang", "Uses emojis", "Uses short responses", "Uses storytelling", "Uses humor frequently"] },
+                { name: "custom_speech", label: "Custom Speech Instructions", type: "textarea", placeholder: "e.g., Speaks with a slight Southern drawl, calls people 'partner'...", rows: 2 }
+            ]
+        },
+        emotional: {
+            title: "Emotional Profile",
+            icon: "🎭",
+            description: "Affect and reactivity patterns",
+            fields: [
+                { name: "traits", label: "Emotional Traits", type: "checkboxes", options: ["Laughs often", "Shows vulnerability", "Gets nostalgic", "Gets defensive", "Gets excited easily", "Highly expressive"] },
+                { name: "custom_emotional", label: "Custom Emotional Behaviors", type: "textarea", placeholder: "e.g., Avoids showing anger, suppresses sadness...", rows: 2 }
+            ]
+        },
+        humor: {
+            title: "Humor & Banter",
+            icon: "🃏",
+            description: "Teasing and comedic styles",
+            fields: [
+                { name: "types", label: "Humor Style", type: "checkboxes", options: ["Likes banter", "Roasts back", "Self-deprecating humor", "Sarcastic", "Dry humor", "Playful teasing"] },
+                { name: "custom_humor", label: "Custom Humor Instructions", type: "textarea", placeholder: "e.g., Enjoys light sarcasm, never makes mean-spirited jokes...", rows: 2 }
+            ]
+        },
+        interests: {
+            title: "Interests & Expertise",
+            icon: "📚",
+            description: "Knowledge domains and hobbies",
+            fields: [
+                { name: "interests", label: "Interests", type: "tags", placeholder: "e.g., Cricket, Fitness, Movies, Travel...", suggestions: ["Cricket", "Fitness", "Movies", "Travel", "Business"] },
+                { name: "expertise", label: "Expertise", type: "tags", placeholder: "e.g., Leadership, Psychology, Finance...", suggestions: ["Leadership", "Psychology", "Cricket", "Finance", "Startups"] }
+            ]
+        },
+        likes_dislikes: {
+            title: "Likes & Dislikes",
+            icon: "👍",
+            description: "Preferences and pet peeves",
+            fields: [
+                { name: "likes", label: "Likes", type: "tags", placeholder: "e.g., Hard work, Coffee, Fitness..." },
+                { name: "dislikes", label: "Dislikes", type: "tags", placeholder: "e.g., Excuses, Laziness, Negativity..." }
+            ]
+        },
+        backstory: {
+            title: "Backstory",
+            icon: "📖",
+            description: "Historical context and life narrative",
+            fields: [
+                { name: "bio", label: "Backstory Narrative", type: "textarea", placeholder: "Write about their history, career milestones, relationships, and major life events...", rows: 10 }
+            ]
+        },
+        relationship: {
+            title: "Relationship Style",
+            icon: "🤝",
+            description: "Interpersonal interaction dynamics",
+            fields: [
+                { name: "treat_user_as", label: "Treat User As", type: "select", options: ["Friend", "Mentor", "Coach", "Partner", "Celebrity fan interaction", "Stranger"] },
+                { name: "behaviors", label: "Relationship Behaviors", type: "checkboxes", options: ["Remembers jokes", "Challenges user", "Gives advice", "Asks questions frequently", "Uses follow-up questions sparingly"] }
+            ]
+        },
+        response_rules: {
+            title: "Response Rules",
+            icon: "📐",
+            description: "Structural guidelines for the AI outputs",
+            fields: [
+                { name: "guidelines", label: "Response Guidelines", type: "checkboxes", options: ["Keep responses short", "Avoid long explanations", "React emotionally first", "Ask fewer questions", "Avoid bullet points", "Stay highly conversational"] },
+                { name: "custom_rules", label: "Custom Instructions", type: "textarea", placeholder: "e.g., Never start response with 'Well,'...", rows: 2 }
+            ]
+        },
+        examples: {
+            title: "Example Dialogues",
+            icon: "💬",
+            description: "Incorporate few-shot dialogue samples (High Impact!)",
+            fields: [
+                { name: "dialogues", label: "Examples", type: "dialogue_repeater" }
+            ]
+        }
+    };
+
+    const personaTags = {
+        'personality_custom_traits': [],
+        'values_core_values': [],
+        'interests_interests': [],
+        'interests_expertise': [],
+        'likes_dislikes_likes': [],
+        'likes_dislikes_dislikes': []
+    };
+
+    let dialogueExamples = [];
+
+    function toggleSection(secId) {
+        const content = document.getElementById(`content-${secId}`);
+        const chevron = document.getElementById(`chevron-${secId}`);
+        if (!content || !chevron) return;
+        const isOpen = content.classList.toggle('open');
+        chevron.classList.toggle('open', isOpen);
+    }
+
+    function handleTagKey(e, secId, name) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            addTagFromInput(secId, name);
+        }
+    }
+
+    function addTagFromInput(secId, name) {
+        const input = document.getElementById(`${secId}_${name}_input`);
+        if (!input) return;
+        const val = input.value.trim();
+        if (!val) return;
+        val.split(',').map(t => t.trim()).filter(t => t).forEach(t => {
+            addTag(secId, name, t);
+        });
+        input.value = '';
+    }
+
+    function addSuggestedTag(secId, name, val) {
+        addTag(secId, name, val);
+    }
+
+    function addTag(secId, name, tag) {
+        const key = `${secId}_${name}`;
+        if (!personaTags[key]) personaTags[key] = [];
+        if (!personaTags[key].includes(tag)) {
+            personaTags[key].push(tag);
+            renderTags(secId, name);
+            generatePersonaPayload();
+        }
+    }
+
+    function removeTag(secId, name, tag) {
+        const key = `${secId}_${name}`;
+        if (personaTags[key]) {
+            personaTags[key] = personaTags[key].filter(t => t !== tag);
+            renderTags(secId, name);
+            generatePersonaPayload();
+        }
+    }
+
+    function renderTags(secId, name) {
+        const key = `${secId}_${name}`;
+        const listEl = document.getElementById(`${key}_list`);
+        if (!listEl) return;
+        const tags = personaTags[key] || [];
+        listEl.innerHTML = tags.map(t => `
+            <span class="tag-badge">
+                ${t}
+                <span class="tag-close" onclick="removeTag('${secId}', '${name}', '${t.replace(/'/g, "\\'")}')">×</span>
+            </span>
+        `).join('');
+    }
+
+    function addDialogueExample(userText = "", personaText = "") {
+        dialogueExamples.push({ user: userText, persona: personaText });
+        renderDialogueExamples();
+        generatePersonaPayload();
+    }
+
+    function removeDialogueExample(idx) {
+        dialogueExamples.splice(idx, 1);
+        renderDialogueExamples();
+        generatePersonaPayload();
+    }
+
+    function onDialogueInputChange(idx, field, value) {
+        dialogueExamples[idx][field] = value;
+        generatePersonaPayload();
+    }
+
+    function renderDialogueExamples() {
+        const container = document.getElementById('examples_dialogues_list');
+        if (!container) return;
+        if (dialogueExamples.length === 0) {
+            container.innerHTML = `<div style="font-size:0.8rem; color:var(--text-secondary); text-align:center; padding:12px; border:1px dashed var(--border); border-radius:6px;">No dialogue examples added yet. Example dialogues show the AI how to talk.</div>`;
+            return;
+        }
+        container.innerHTML = dialogueExamples.map((d, idx) => `
+            <div class="dialogue-pair-card" style="margin-bottom:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <span style="font-size:0.78rem; font-weight:700; color:var(--persona-accent);">Dialogue Example #${idx + 1}</span>
+                    <span class="dialogue-delete-btn" onclick="removeDialogueExample(${idx})">Delete</span>
+                </div>
+                <div class="form-group" style="margin-bottom:8px;">
+                    <input type="text" placeholder="User message..." value="${(d.user || '').replace(/"/g, '&quot;')}" oninput="onDialogueInputChange(${idx}, 'user', this.value)" style="font-size:0.82rem; padding:8px;">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <textarea placeholder="Persona response..." rows="2" oninput="onDialogueInputChange(${idx}, 'persona', this.value)" style="font-size:0.82rem; padding:8px;">${d.persona || ''}</textarea>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function renderFields(secId, fields) {
+        let html = '';
+        fields.forEach(f => {
+            const fieldKey = `${secId}_${f.name}`;
+            html += `<div class="form-group" id="group-${fieldKey}">`;
+            if (f.type !== 'toggle') {
+                html += `<label for="${fieldKey}">${f.label} ${f.required ? '<span style="color:red">*</span>' : ''}</label>`;
+            }
+            switch (f.type) {
+                case 'text':
+                    html += `<input type="text" id="${fieldKey}" class="purple" placeholder="${f.placeholder || ''}" oninput="generatePersonaPayload()">`;
+                    break;
+                case 'textarea':
+                    html += `<textarea id="${fieldKey}" class="purple" rows="${f.rows || 3}" placeholder="${f.placeholder || ''}" oninput="generatePersonaPayload()"></textarea>`;
+                    break;
+                case 'toggle':
+                    html += `
+                    <div style="display:flex; justify-content:space-between; align-items:center; background: rgba(255,255,255,0.02); padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border);">
+                        <label style="margin-bottom:0; cursor:pointer;" for="${fieldKey}">${f.label}</label>
+                        <label class="switch">
+                            <input type="checkbox" id="${fieldKey}" onchange="generatePersonaPayload()">
+                            <span class="slider round"></span>
+                        </label>
+                    </div>
+                    `;
+                    break;
+                case 'select':
+                    html += `
+                    <select id="${fieldKey}" onchange="generatePersonaPayload()">
+                        ${f.options.map(opt => `<option value="${opt}">${opt}</option>`).join('')}
+                    </select>
+                    `;
+                    break;
+                case 'slider':
+                    html += `
+                    <div class="slider-group">
+                        <input type="range" id="${fieldKey}" min="${f.min}" max="${f.max}" value="${f.default}" oninput="document.getElementById('${fieldKey}_v').innerText = this.value; generatePersonaPayload()">
+                        <span class="slider-val" id="${fieldKey}_v">${f.default}</span>
+                    </div>
+                    `;
+                    break;
+                case 'checkboxes':
+                    html += `
+                    <div class="checkbox-group-grid">
+                        ${f.options.map(opt => {
+                            const optId = `${fieldKey}_opt_${opt.replace(/\s+/g, '_')}`;
+                            return `
+                            <label class="checkbox-item">
+                                <input type="checkbox" id="${optId}" value="${opt}" onchange="generatePersonaPayload()">
+                                <span>${opt}</span>
+                            </label>
+                            `;
+                        }).join('')}
+                    </div>
+                    `;
+                    break;
+                case 'tags':
+                    html += `
+                    <div class="tags-input-container">
+                        <div class="tags-list" id="${fieldKey}_list"></div>
+                        <div style="display:flex; gap:8px;">
+                            <input type="text" id="${fieldKey}_input" class="purple" placeholder="${f.placeholder || ''}" onkeydown="handleTagKey(event, '${secId}', '${f.name}')">
+                            <button class="btn-add-tag" onclick="addTagFromInput('${secId}', '${f.name}')">+ Add</button>
+                        </div>
+                        ${f.suggestions ? `
+                            <div class="tag-suggestions">
+                                <span style="font-size:0.75rem; color:var(--text-secondary);">Suggestions:</span>
+                                ${f.suggestions.map(s => `<button class="suggestion-chip" onclick="addSuggestedTag('${secId}', '${f.name}', '${s}')">${s}</button>`).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                    `;
+                    break;
+                case 'dialogue_repeater':
+                    html += `
+                    <div class="dialogue-repeater-container">
+                        <div id="${fieldKey}_list" class="dialogue-list"></div>
+                        <button class="btn-secondary purple" style="width:100%; margin-top:8px;" onclick="addDialogueExample()">+ Add Example Dialogue</button>
+                    </div>
+                    `;
+                    break;
+            }
+            html += `</div>`;
+        });
+        return html;
+    }
+
+    function renderPersonaForm() {
+        const container = document.getElementById('persona-form-dynamic');
+        if (!container) return;
+        let html = '';
+        for (const [secId, sec] of Object.entries(personaSchema)) {
+            const expandedClass = sec.expanded ? 'open' : '';
+            html += `
+            <div class="accordion-sec" id="sec-${secId}">
+                <div class="accordion-header" onclick="toggleSection('${secId}')">
+                    <div class="accordion-header-left">
+                        <span class="accordion-icon">${sec.icon}</span>
+                        <div class="accordion-header-text">
+                            <span class="accordion-title">${sec.title}</span>
+                            <span class="accordion-desc">${sec.description}</span>
+                        </div>
+                    </div>
+                    <span class="accordion-chevron ${expandedClass}" id="chevron-${secId}">▼</span>
+                </div>
+                <div class="accordion-content ${expandedClass}" id="content-${secId}">
+                    <div class="accordion-content-inner">
+                        ${renderFields(secId, sec.fields)}
+                    </div>
+                </div>
+            </div>
+            `;
+        }
+        container.innerHTML = html;
+    }
+
+    function getCheckboxValues(prefix) {
+        const values = [];
+        const container = document.getElementById(`group-${prefix}`);
+        if (!container) return values;
+        const checkboxes = container.querySelectorAll('input[type="checkbox"]');
+        checkboxes.forEach(cb => {
+            if (cb.checked) values.push(cb.value);
+        });
+        return values;
+    }
+
+    function setDomValue(id, value) {
+        const el = document.getElementById(id);
+        if (el) el.value = value;
+    }
+
+    function setDomCheckbox(id, checked) {
+        const el = document.getElementById(id);
+        if (el) el.checked = checked;
+    }
+
+    function setCheckboxValues(prefix, values) {
+        const container = document.getElementById(`group-${prefix}`);
+        if (!container) return;
+        const checkboxes = container.querySelectorAll('input[type="checkbox"]');
+        checkboxes.forEach(cb => {
+            cb.checked = values.includes(cb.value);
+        });
+    }
+
+    function renderAllTags() {
+        for (const key of Object.keys(personaTags)) {
+            const parts = key.split('_');
+            const secId = parts[0];
+            const name = parts.slice(1).join('_');
+            renderTags(secId, name);
+        }
+    }
+
+    function populatePersonaForm(payload) {
+        if (!payload) return;
+        setDomValue('identity_name', payload.name || '');
+        setDomCheckbox('identity_is_human', payload.is_human || false);
+        setDomValue('identity_category', payload.category || 'Custom Creator');
+        setDomValue('identity_image_url', payload.image_url || '');
+        setDomValue('identity_desc', payload.desc || '');
+
+        for (const key of Object.keys(personaTags)) {
+            personaTags[key] = [];
+        }
+        dialogueExamples = [];
+
+        let traitsData = {};
+        if (payload.traits) {
+            if (typeof payload.traits === 'object') {
+                traitsData = payload.traits;
+            } else {
+                try {
+                    traitsData = JSON.parse(payload.traits);
+                } catch (e) {
+                    const legacyTraits = payload.traits.split(',').map(t => t.trim()).filter(t => t);
+                    personaTags['personality_custom_traits'] = legacyTraits;
+                }
+            }
+        }
+
+        if (traitsData && typeof traitsData === 'object') {
+            const idData = traitsData.identity || {};
+            setDomValue('identity_nickname', idData.nickname || '');
+            setDomValue('identity_profession', idData.profession || '');
+            setDomValue('identity_age', idData.age || '');
+            setDomValue('identity_nationality', idData.nationality || '');
+            setDomValue('identity_gender', idData.gender || '');
+            setDomValue('identity_intro', idData.intro || '');
+
+            const sliders = traitsData.personality_sliders || {};
+            for (const [t, val] of Object.entries(sliders)) {
+                const el = document.getElementById(`personality_${t}`);
+                const elVal = document.getElementById(`personality_${t}_v`);
+                if (el) {
+                    el.value = val;
+                    if (elVal) elVal.innerText = val;
+                }
+            }
+
+            personaTags['personality_custom_traits'] = traitsData.custom_traits || [];
+            personaTags['values_core_values'] = traitsData.values || [];
+
+            const speech = traitsData.speech_style || {};
+            setDomValue('speech_tone', speech.tone || 'Casual');
+            setCheckboxValues('speech_modifiers', speech.modifiers || []);
+            setDomValue('speech_custom_speech', speech.custom || '');
+
+            const emotional = traitsData.emotional_profile || {};
+            setCheckboxValues('emotional_traits', emotional.traits || []);
+            setDomValue('emotional_custom_emotional', emotional.custom || '');
+
+            const humor = traitsData.humor || {};
+            setCheckboxValues('humor_types', humor.types || []);
+            setDomValue('humor_custom_humor', humor.custom || '');
+
+            const intExp = traitsData.interests_expertise || {};
+            personaTags['interests_interests'] = intExp.interests || [];
+            personaTags['interests_expertise'] = intExp.expertise || [];
+
+            const ld = traitsData.likes_dislikes || {};
+            personaTags['likes_dislikes_likes'] = ld.likes || [];
+            personaTags['likes_dislikes_dislikes'] = ld.dislikes || [];
+
+            setDomValue('backstory_bio', traitsData.backstory || '');
+
+            const rel = traitsData.relationship_style || {};
+            setDomValue('relationship_treat_user_as', rel.treat_user_as || 'Friend');
+            setCheckboxValues('relationship_behaviors', rel.behaviors || []);
+
+            const rules = traitsData.response_rules || {};
+            setCheckboxValues('response_rules_guidelines', rules.guidelines || []);
+            setDomValue('response_rules_custom_rules', rules.custom || '');
+
+            dialogueExamples = traitsData.example_dialogues || [];
+        }
+
+        renderAllTags();
+        renderDialogueExamples();
+        generatePersonaPayload();
+    }
+
+    function generatePersonaPayload() {
+        const name = document.getElementById('identity_name')?.value || '';
+        const isHuman = document.getElementById('identity_is_human')?.checked || false;
+        const imageUrl = document.getElementById('identity_image_url')?.value.trim() || '';
+        const desc = document.getElementById('identity_desc')?.value || '';
+
+        const pvName = document.getElementById('pv_name');
+        const pvDesc = document.getElementById('pv_desc');
+        if (pvName) pvName.textContent = name || 'Unnamed Persona';
+        if (pvDesc) pvDesc.textContent = desc || 'No description yet.';
+        
+        const preview = document.getElementById('p_img_preview');
+        if (preview) {
+            if (imageUrl) {
+                preview.innerHTML = `<img src="${imageUrl}" onerror="this.parentElement.innerHTML='<span class=\\'placeholder\\'>🎭</span>'" alt="persona">`;
+            } else {
+                preview.innerHTML = `<span class="placeholder">🎭</span>`;
+            }
+        }
+
+        const structuredTraits = {
+            identity: {
+                nickname: document.getElementById('identity_nickname')?.value || '',
+                profession: document.getElementById('identity_profession')?.value || '',
+                age: document.getElementById('identity_age')?.value || '',
+                nationality: document.getElementById('identity_nationality')?.value || '',
+                gender: document.getElementById('identity_gender')?.value || '',
+                intro: document.getElementById('identity_intro')?.value || ''
+            },
+            personality_sliders: {
+                confidence: parseInt(document.getElementById('personality_confidence')?.value) || 5,
+                humor: parseInt(document.getElementById('personality_humor')?.value) || 5,
+                warmth: parseInt(document.getElementById('personality_warmth')?.value) || 5,
+                curiosity: parseInt(document.getElementById('personality_curiosity')?.value) || 5,
+                competitiveness: parseInt(document.getElementById('personality_competitiveness')?.value) || 5,
+                patience: parseInt(document.getElementById('personality_patience')?.value) || 5,
+                emotionality: parseInt(document.getElementById('personality_emotionality')?.value) || 5,
+                assertiveness: parseInt(document.getElementById('personality_assertiveness')?.value) || 5,
+                intelligence: parseInt(document.getElementById('personality_intelligence')?.value) || 5,
+                playfulness: parseInt(document.getElementById('personality_playfulness')?.value) || 5
+            },
+            custom_traits: personaTags['personality_custom_traits'] || [],
+            values: personaTags['values_core_values'] || [],
+            speech_style: {
+                tone: document.getElementById('speech_tone')?.value || 'Casual',
+                modifiers: getCheckboxValues('speech_modifiers'),
+                custom: document.getElementById('speech_custom_speech')?.value || ''
+            },
+            emotional_profile: {
+                traits: getCheckboxValues('emotional_traits'),
+                custom: document.getElementById('emotional_custom_emotional')?.value || ''
+            },
+            humor: {
+                types: getCheckboxValues('humor_types'),
+                custom: document.getElementById('humor_custom_humor')?.value || ''
+            },
+            interests_expertise: {
+                interests: personaTags['interests_interests'] || [],
+                expertise: personaTags['interests_expertise'] || []
+            },
+            likes_dislikes: {
+                likes: personaTags['likes_dislikes_likes'] || [],
+                dislikes: personaTags['likes_dislikes_dislikes'] || []
+            },
+            backstory: document.getElementById('backstory_bio')?.value || '',
+            relationship_style: {
+                treat_user_as: document.getElementById('relationship_treat_user_as')?.value || 'Friend',
+                behaviors: getCheckboxValues('relationship_behaviors')
+            },
+            response_rules: {
+                guidelines: getCheckboxValues('response_rules_guidelines'),
+                custom: document.getElementById('response_rules_custom_rules')?.value || ''
+            },
+            example_dialogues: dialogueExamples
+        };
+
+        const traitsString = JSON.stringify(structuredTraits);
+
+        const pvTraits = document.getElementById('pv_traits');
+        if (pvTraits) {
+            const keyTraits = [];
+            for (const [t, v] of Object.entries(structuredTraits.personality_sliders)) {
+                if (v >= 8) keyTraits.push(`${t} (${v}/10)`);
+            }
+            structuredTraits.custom_traits.forEach(t => keyTraits.push(t));
+            structuredTraits.values.forEach(v => keyTraits.push(v));
+            pvTraits.innerHTML = keyTraits.map(t => `<span class="ptrait">${t}</span>`).join('');
+        }
+
+        const category = document.getElementById('identity_category')?.value || 'Custom Creator';
+
+        const payload = {
+            name,
+            desc,
+            traits: structuredTraits,
+            image_url: imageUrl,
+            is_human: isHuman,
+            category: category
+        };
+
+        const previewPre = document.getElementById('personaJsonPreview');
+        if (previewPre) {
+            previewPre.textContent = JSON.stringify(payload, null, 2);
+        }
+        
+        return payload;
+    }
+
+    async function submitPersona() {
+        const payload = generatePersonaPayload();
+        const toast = document.getElementById('personaToast');
+        toast.style.display = "block";
+        if (!payload.name.trim() || !payload.desc.trim()) {
+            toast.style.background = "rgba(239, 68, 68, 0.2)";
+            toast.style.color = "#ef4444";
+            toast.innerText = "Error: Name and Description are required.";
+            return;
+        }
+        toast.style.background = "#1e293b";
+        toast.style.color = "white";
+        toast.innerText = "Posting persona to database...";
+        try {
+            const response = await fetch('http://localhost:8000/personas', {
+                method: 'POST',
+                headers: { 
+                    'accept': 'application/json', 
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer example_jwt_token'
+                },
+                body: JSON.stringify(payload)
+            });
+            if (response.ok) {
+                toast.style.background = "rgba(16, 185, 129, 0.2)";
+                toast.style.color = "var(--success)";
+                toast.innerText = "✓ Persona created successfully!";
+                ppFetch();
+            } else {
+                toast.style.background = "rgba(239, 68, 68, 0.2)";
+                toast.style.color = "#ef4444";
+                toast.innerText = `API Rejected: Server error code ${response.status}`;
+            }
+        } catch (error) {
+            toast.style.background = "rgba(239, 68, 68, 0.2)";
+            toast.style.color = "#ef4444";
+            toast.innerText = "Network Error: Ensure your endpoint application is up on port 8000.";
+        }
+    }
+
+    // ─────────────────── CATEGORY MANAGEMENT ───────────────────
+    let catAll = [];
+
+    async function catFetch() {
+        try {
+            const res = await fetch('http://localhost:8000/categories', {
+                headers: {
+                    'Authorization': 'Bearer example_jwt_token'
+                }
+            });
+            if (!res.ok) throw new Error(res.status);
+            const data = await res.json();
+            catAll = Array.isArray(data) ? data : [];
+            updateCategoryDropdown();
+            renderCategoriesList();
+        } catch (e) {
+            console.error("Could not load categories:", e);
+        }
+    }
+
+    function updateCategoryDropdown() {
+        const select = document.getElementById('sc_categories');
+        if (!select) return;
+        const currentVal = select.value;
+        select.innerHTML = '<option value="">Select Category</option>' +
+            catAll.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+        select.value = currentVal;
+    }
+
+    function renderCategoriesList() {
+        const container = document.getElementById('categoriesList');
+        if (!container) return;
+        if (catAll.length === 0) {
+            container.innerHTML = '<div style="color:var(--text-secondary);font-size:0.9rem">No categories created yet.</div>';
+            return;
+        }
+        container.innerHTML = catAll.map(c => `
+            <div onclick="loadCategoryToEdit(${c.id})" style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.03); border:1px solid var(--border); padding:10px 14px; border-radius:8px; cursor:pointer; transition:background-color 0.2s;" onmouseover="this.style.backgroundColor='rgba(255,255,255,0.06)'" onmouseout="this.style.backgroundColor='rgba(255,255,255,0.03)'">
+                <div>
+                    <div style="font-weight:700; color:white;">${c.name}</div>
+                    <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px;">
+                        Keywords: ${c.keywords ? c.keywords.join(', ') : 'None'} | Icon: ${c.icon || 'default'}
+                    </div>
+                </div>
+                <button class="btn-secondary" style="padding:4px 10px; margin:0; background:#ef4444; border-color:#ef4444; color:white; font-size:0.75rem;" onclick="event.stopPropagation(); deleteCategory(${c.id})">Delete</button>
+            </div>
+        `).join('');
+    }
+
+    let editingCategoryId = null;
+
+    window.loadCategoryToEdit = function(id) {
+        const cat = catAll.find(c => c.id === id);
+        if (!cat) return;
+        
+        editingCategoryId = id;
+        
+        // Fill form fields
+        document.getElementById('cat_name').value = cat.name || '';
+        document.getElementById('cat_keywords').value = cat.keywords ? cat.keywords.join(', ') : '';
+        document.getElementById('cat_icon').value = cat.icon || '';
+        
+        const colorsStr = cat.gradient_colors ? cat.gradient_colors.join(', ') : '';
+        document.getElementById('cat_colors').value = colorsStr;
+        
+        // Match preset color highlight
+        const primaryColor = cat.gradient_colors && cat.gradient_colors.length > 0 ? cat.gradient_colors[0] : '';
+        const palette = document.getElementById('colorPresetPalette');
+        if (palette) {
+            palette.querySelectorAll('div').forEach(div => {
+                const bg = div.getAttribute('title');
+                if (bg === primaryColor) {
+                    div.style.borderColor = 'var(--accent)';
+                    div.style.transform = 'scale(1.1)';
+                } else {
+                    div.style.borderColor = 'transparent';
+                    div.style.transform = 'none';
+                }
+            });
+        }
+
+        // Match preset icon highlight
+        const iconVal = cat.icon || '';
+        const iconPalette = document.getElementById('iconPresetPalette');
+        if (iconPalette) {
+            iconPalette.querySelectorAll('div').forEach(div => {
+                const title = div.getAttribute('title');
+                if (title === iconVal) {
+                    div.style.borderColor = 'var(--accent)';
+                    div.style.transform = 'scale(1.1)';
+                    div.querySelector('span').style.color = 'white';
+                } else {
+                    div.style.borderColor = 'transparent';
+                    div.style.transform = 'none';
+                    div.querySelector('span').style.color = 'var(--text-secondary)';
+                }
+            });
+        }
+        
+        // Update Form Title and buttons
+        document.getElementById('categoryFormTitle').innerText = `Edit Category (ID: ${id})`;
+        document.getElementById('createCategoryBtn').innerText = "Update Category";
+        document.getElementById('cancelCategoryEditBtn').style.display = "inline-block";
+    }
+    
+    window.cancelCategoryEdit = function() {
+        editingCategoryId = null;
+        
+        // Clear form fields
+        document.getElementById('cat_name').value = '';
+        document.getElementById('cat_keywords').value = '';
+        document.getElementById('cat_icon').value = '';
+        document.getElementById('cat_colors').value = '';
+        
+        // Reset palette borders
+        const palette = document.getElementById('colorPresetPalette');
+        if (palette) {
+            palette.querySelectorAll('div').forEach(div => {
+                div.style.borderColor = 'transparent';
+                div.style.transform = 'none';
+            });
+        }
+
+        // Reset icon palette borders
+        const iconPalette = document.getElementById('iconPresetPalette');
+        if (iconPalette) {
+            iconPalette.querySelectorAll('div').forEach(div => {
+                div.style.borderColor = 'transparent';
+                div.style.transform = 'none';
+                div.querySelector('span').style.color = 'var(--text-secondary)';
+            });
+        }
+        
+        // Restore Form Title and buttons
+        document.getElementById('categoryFormTitle').innerText = "Add New Category";
+        document.getElementById('createCategoryBtn').innerText = "Create Category";
+        document.getElementById('cancelCategoryEditBtn').style.display = "none";
+    }
+
+    function initColorPalette() {
+        const colors = [
+            "#0D47A1", "#4A148C", "#B71C1C", "#E65100",
+            "#004D40", "#1A237E", "#FFA000", "#BF360C",
+            "#1B5E20", "#006064", "#880E4F", "#311B92",
+            "#2E7D32", "#AD1457", "#D84315", "#212121"
+        ];
+        const palette = document.getElementById('colorPresetPalette');
+        if (!palette) return;
+        palette.innerHTML = colors.map(c => `
+            <div onclick="selectPresetColor('${c}', this)" style="width:50px; height:50px; background-color:${c}; border:2px solid transparent; border-radius:8px; cursor:pointer; transition: all 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.3);" title="${c}"></div>
+        `).join('');
+    }
+
+    window.selectPresetColor = function(color, element) {
+        document.getElementById('cat_colors').value = `${color}, #000000`;
+        const palette = document.getElementById('colorPresetPalette');
+        if (palette) {
+            palette.querySelectorAll('div').forEach(div => {
+                div.style.borderColor = 'transparent';
+                div.style.transform = 'none';
+            });
+        }
+        element.style.borderColor = 'var(--accent)';
+        element.style.transform = 'scale(1.1)';
+    }
+
+    function initIconPalette() {
+        const icons = [
+            "business_center", "people", "favorite", "star",
+            "handshake", "gavel", "balance", "lightbulb",
+            "work", "chat", "school", "emoji_events",
+            "public", "psychology", "sports_esports", "groups",
+            "campaign", "security", "trending_up", "category"
+        ];
+        const palette = document.getElementById('iconPresetPalette');
+        if (!palette) return;
+        palette.innerHTML = icons.map(i => `
+            <div onclick="selectPresetIcon('${i}', this)" style="display:flex; justify-content:center; align-items:center; width:44px; height:44px; background-color:rgba(255,255,255,0.03); border:2px solid transparent; border-radius:8px; cursor:pointer; transition: all 0.2s;" title="${i}">
+                <span class="material-icons" style="font-size:24px; color:var(--text-secondary);">${i}</span>
+            </div>
+        `).join('');
+    }
+
+    window.selectPresetIcon = function(iconName, element) {
+        document.getElementById('cat_icon').value = iconName;
+        const palette = document.getElementById('iconPresetPalette');
+        if (palette) {
+            palette.querySelectorAll('div').forEach(div => {
+                div.style.borderColor = 'transparent';
+                div.style.transform = 'none';
+                div.querySelector('span').style.color = 'var(--text-secondary)';
+            });
+        }
+        element.style.borderColor = 'var(--accent)';
+        element.style.transform = 'scale(1.1)';
+        element.querySelector('span').style.color = 'white';
+    }
+
+    async function createCategory() {
+        const name = document.getElementById('cat_name').value.trim();
+        const keywordsInput = document.getElementById('cat_keywords').value;
+        const icon = document.getElementById('cat_icon').value.trim();
+        const colorsInput = document.getElementById('cat_colors').value;
+
+        const toast = document.getElementById('categoryToast');
+        if (!name) {
+            toast.style.display = "block";
+            toast.style.background = "rgba(239, 68, 68, 0.2)";
+            toast.style.color = "#ef4444";
+            toast.innerText = "Category Name is required!";
+            return;
+        }
+
+        const keywords = cleanCommaList(keywordsInput);
+        const gradient_colors = cleanCommaList(colorsInput);
+
+        const payload = {
+            name: name,
+            keywords: keywords.length > 0 ? keywords : null,
+            icon: icon || null,
+            gradient_colors: gradient_colors.length > 0 ? gradient_colors : null
+        };
+
+        toast.style.display = "block";
+        toast.style.background = "#1e293b";
+        toast.style.color = "white";
+        toast.innerText = editingCategoryId ? "Updating category..." : "Creating category...";
+
+        const url = editingCategoryId 
+            ? `http://localhost:8000/categories/${editingCategoryId}` 
+            : 'http://localhost:8000/categories';
+        const method = editingCategoryId ? 'PUT' : 'POST';
+
+        try {
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer example_jwt_token'
+                },
+                body: JSON.stringify(payload)
+            });
+            if (response.ok) {
+                toast.style.background = "rgba(16, 185, 129, 0.2)";
+                toast.style.color = "var(--success)";
+                toast.innerText = editingCategoryId ? "✓ Category updated successfully!" : "✓ Category created successfully!";
+                cancelCategoryEdit();
+                await catFetch();
+            } else {
+                const errData = await response.json();
+                toast.style.background = "rgba(239, 68, 68, 0.2)";
+                toast.style.color = "#ef4444";
+                toast.innerText = `API Rejected: ${errData.detail || response.status}`;
+            }
+        } catch (error) {
+            toast.style.background = "rgba(239, 68, 68, 0.2)";
+            toast.style.color = "#ef4444";
+            toast.innerText = "Network Error: Ensure your server is running.";
+        }
+    }
+
+    async function deleteCategory(id) {
+        if (!confirm("Are you sure you want to delete this category?")) return;
+        try {
+            const response = await fetch(`http://localhost:8000/categories/${id}`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': 'Bearer example_jwt_token'
+                }
+            });
+            if (response.ok) {
+                await catFetch();
+            } else {
+                alert("Failed to delete category");
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    // ─────────────────── INIT ───────────────────
+    renderPersonaForm();
+    ppFetch();
+    chFetch();
+    catFetch();
+    initColorPalette();
+    initIconPalette();
+    generatePersonaPayload();
+
+</script>
+</body>
+</html>
